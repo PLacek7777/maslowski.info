@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wyślij do Masła 🧈</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Czcionki Google Fonts: Fredoka (zabawna, zaokrąglona) i Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        butter: {
+                            cream: '#FFFDF2',
+                            light: '#FEF6C9',
+                            DEFAULT: '#FFE26A',
+                            rich: '#F5C438',
+                            crust: '#D98A1C',
+                            dark: '#7A4A12',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Delikatne wzorzyste tło w stylu ciepłego kremu */
+        body {
+            background-color: #FFFDF2;
+            background-image: radial-gradient(#FDE68A 1.25px, transparent 1.25px);
+            background-size: 28px 28px;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Animacja unoszenia się talerzyka z masłem w spoczynku */
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .butter-idle {
+            animation: gentleFloat 3.5s ease-in-out infinite;
+        }
+
+        /* Radosny podskok masła po otrzymaniu samolocika */
+        @keyframes butterHappyJump {
+            0% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+            20% { transform: scale(1.12, 0.88) translateY(4px) rotate(-2deg); }
+            45% { transform: scale(0.92, 1.12) translateY(-18px) rotate(3deg); }
+            70% { transform: scale(1.06, 0.94) translateY(-4px) rotate(-1deg); }
+            100% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+        }
+
+        .butter-happy {
+            animation: butterHappyJump 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Stylizacja głównego przycisku 3D z efektem wciśnięcia */
+        .butter-btn {
+            background: linear-gradient(180deg, #FFF099 0%, #FFD643 60%, #F5B82E 100%);
+            box-shadow: 
+                0 10px 0 #C47A14,
+                0 16px 28px rgba(196, 122, 20, 0.35),
+                inset 0 2px 0 rgba(255, 255, 255, 0.85);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .butter-btn:hover {
+            filter: brightness(1.03);
+            transform: translateY(-2px);
+            box-shadow: 
+                0 12px 0 #C47A14,
+                0 20px 32px rgba(196, 122, 20, 0.4),
+                inset 0 2px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        .butter-btn:active, .butter-btn.pressed {
+            transform: translateY(8px);
+            box-shadow: 
+                0 2px 0 #C47A14,
+                0 4px 10px rgba(196, 122, 20, 0.3),
+                inset 0 2px 4px rgba(196, 122, 20, 0.25);
+        }
+
+        /* Animacja dymku / toastu 'Dotarło!' */
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); }
+            25% { opacity: 1; transform: translate(-50%, -18px) scale(1.1); }
+            40% { transform: translate(-50%, -14px) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -36px) scale(0.9); }
+        }
+
+        .toast-anim {
+            animation: toastPop 1.15s ease-out forwards;
+        }
+
+        /* Animacja serduszek i iskierek */
+        @keyframes particleFly {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.25) rotate(var(--rot));
+            }
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 40;
+            animation: particleFly 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-[100dvh] w-full flex flex-col items-center justify-between p-4 sm:p-6 relative">
+
+    <!-- Warstwa SVG na przerywane ślady lotu samolocików -->
+    <svg id="flight-trails-layer" class="fixed inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+    <!-- Górny pasek: Licznik wysłanych samolocików -->
+    <header class="w-full max-w-md flex justify-center z-10 pt-2">
+        <div class="inline-flex items-center gap-2.5 bg-white/90 backdrop-blur-sm border-2 border-amber-300 shadow-sm px-5 py-2.5 rounded-full">
+            <span class="text-xl" aria-hidden="true">✈️</span>
+            <span class="font-display font-semibold text-amber-900 text-base sm:text-lg">
+                Wysłano do masła: 
+                <span id="counter-value" class="text-amber-600 font-bold text-xl sm:text-2xl ml-1 tabular-nums inline-block transition-transform duration-150">0</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- Główna przestrzeń aplikacji -->
+    <main class="flex-1 w-full max-w-lg flex flex-col items-center justify-center gap-10 sm:gap-14 z-10">
+
+        <!-- SEKJA 1: Uroczy rysunek kostki masła na talerzyku (SVG) -->
+        <div id="butter-zone" class="relative flex flex-col items-center justify-center">
+            <!-- Miejsce na dynamiczne dymki 'Dotarło!' -->
+            <div id="toast-anchor" class="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-30"></div>
+
+            <div id="butter-wrapper" class="butter-idle cursor-pointer transition-transform" title="To jest szczęśliwa kostka masła!">
+                <svg id="butter-svg" viewBox="0 0 280 185" class="w-56 sm:w-72 h-auto drop-shadow-lg overflow-visible">
+                    <defs>
+                        <!-- Gradient talerzyka -->
+                        <linearGradient id="plateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="100%" stop-color="#FDECC8"/>
+                        </linearGradient>
+                        <!-- Gradient góry masła -->
+                        <linearGradient id="butterTop" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#FFF7B2"/>
+                            <stop offset="100%" stop-color="#FFE66D"/>
+                        </linearGradient>
+                        <!-- Gradient frontu masła -->
+                        <linearGradient id="butterFront" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#FFDF59"/>
+                            <stop offset="100%" stop-color="#F2C037"/>
+                        </linearGradient>
+                        <!-- Gradient boku masła -->
+                        <linearGradient id="butterSide" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#F2C037"/>
+                            <stop offset="100%" stop-color="#D99B26"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Cień pod talerzykiem -->
+                    <ellipse cx="140" cy="158" rx="115" ry="18" fill="#D98A1C" opacity="0.18"/>
+
+                    <!-- Talerzyk -->
+                    <ellipse cx="140" cy="142" rx="122" ry="30" fill="#E6C99C" stroke="#7A4A12" stroke-width="3.5"/>
+                    <ellipse cx="140" cy="138" rx="122" ry="28" fill="url(#plateGrad)" stroke="#7A4A12" stroke-width="3.5"/>
+                    <ellipse cx="140" cy="138" rx="94" ry="19" fill="none" stroke="#F0D9B5" stroke-width="2.5"/>
+
+                    <!-- Główna kostka masła -->
+                    <g id="main-butter-cube">
+                        <!-- Lewy / górny bok -->
+                        <path d="M 55 82 L 95 52 L 200 58 L 160 88 Z" fill="url(#butterTop)" stroke="#7A4A12" stroke-width="3.5" stroke-linejoin="round"/>
+                        <!-- Prawy bok -->
+                        <path d="M 160 88 L 200 58 L 200 112 L 160 140 Z" fill="url(#butterSide)" stroke="#7A4A12" stroke-width="3.5" stroke-linejoin="round"/>
+                        <!-- Przednia ścianka -->
+                        <path d="M 55 82 L 160 88 L 160 140 L 55 134 Z" fill="url(#butterFront)" stroke="#7A4A12" stroke-width="3.5" stroke-linejoin="round"/>
+
+                        <!-- Delikatny połysk na górze masła -->
+                        <path d="M 78 74 L 105 58 L 122 59 L 95 75 Z" fill="#FFFFFF" opacity="0.65"/>
+                        <circle cx="132" cy="64" r="3" fill="#FFFFFF" opacity="0.65"/>
+
+                        <!-- Uśmiechnięta buzia -->
+                        <g id="butter-face">
+                            <!-- Rumieńce -->
+                            <ellipse cx="78" cy="116" rx="8" ry="4.5" fill="#FF9E80" opacity="0.7"/>
+                            <ellipse cx="136" cy="119" rx="8" ry="4.5" fill="#FF9E80" opacity="0.7"/>
+
+                            <!-- Oczy w spoczynku -->
+                            <g id="eyes-normal">
+                                <circle cx="88" cy="107" r="5" fill="#5C370A"/>
+                                <circle cx="86.5" cy="105.5" r="1.7" fill="#FFFFFF"/>
+                                <circle cx="126" cy="109" r="5" fill="#5C370A"/>
+                                <circle cx="124.5" cy="107.5" r="1.7" fill="#FFFFFF"/>
+                            </g>
+
+                            <!-- Radosne oczy ^ ^ (ukryte domyślnie) -->
+                            <g id="eyes-happy" opacity="0">
+                                <path d="M 81 108 Q 88 99 95 108" fill="none" stroke="#5C370A" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M 119 110 Q 126 101 133 110" fill="none" stroke="#5C370A" stroke-width="3.5" stroke-linecap="round"/>
+                            </g>
+
+                            <!-- Uśmiech -->
+                            <path id="mouth" d="M 98 115 Q 107 125 116 116" fill="none" stroke="#5C370A" stroke-width="3.2" stroke-linecap="round"/>
+                        </g>
+                    </g>
+
+                    <!-- Mały odcięty plasterek masła obok -->
+                    <g transform="translate(8, 6) rotate(8, 210, 128)">
+                        <path d="M 188 122 L 210 108 L 236 114 L 214 128 Z" fill="url(#butterTop)" stroke="#7A4A12" stroke-width="3" stroke-linejoin="round"/>
+                        <path d="M 214 128 L 236 114 L 236 130 L 214 144 Z" fill="url(#butterSide)" stroke="#7A4A12" stroke-width="3" stroke-linejoin="round"/>
+                        <path d="M 188 122 L 214 128 L 214 144 L 188 138 Z" fill="url(#butterFront)" stroke="#7A4A12" stroke-width="3" stroke-linejoin="round"/>
+                        <!-- Błysk na plasterku -->
+                        <path d="M 196 121 L 208 114 L 214 115 L 202 122 Z" fill="#FFFFFF" opacity="0.6"/>
+                    </g>
+
+                    <!-- Drobne dekoracyjne iskierki wokół -->
+                    <path d="M 42 56 L 45 47 L 48 56 L 57 59 L 48 62 L 45 71 L 42 62 L 33 59 Z" fill="#F5C438" opacity="0.75"/>
+                    <circle cx="226" cy="72" r="4" fill="#FFE26A" stroke="#D98A1C" stroke-width="1.5"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- SEKCJA 2: Duży przycisk 'wyślij' na środku -->
+        <div class="flex flex-col items-center gap-4">
+            <button 
+                id="send-btn" 
+                type="button"
+                aria-label="Wyślij papierowy samolocik do masła"
+                class="butter-btn relative px-14 sm:px-20 py-5 sm:py-6 rounded-3xl border-[3.5px] border-amber-900 font-display font-bold text-3xl sm:text-4xl text-amber-950 tracking-wide cursor-pointer select-none focus:outline-none focus:ring-4 focus:ring-amber-300"
+            >
+                <span class="flex items-center gap-3 pointer-events-none">
+                    wyślij
+                </span>
+            </button>
+            <p class="font-sans text-amber-800/75 text-sm sm:text-base font-medium">
+                Kliknij (możesz też szybko!)
+            </p>
+        </div>
+
+    </main>
+
+    <!-- Dół strony: subtelna stopka -->
+    <footer class="w-full text-center pb-2 z-10">
+        <p class="text-xs text-amber-800/50 font-medium">
+            Stworzone z miłości do świeżego masła 🧈
+        </p>
+    </footer>
+
+    <script>
+        // Pobieranie elementów DOM
+        const sendBtn = document.getElementById('send-btn');
+        const butterZone = document.getElementById('butter-zone');
+        const butterWrapper = document.getElementById('butter-wrapper');
+        const eyesNormal = document.getElementById('eyes-normal');
+        const eyesHappy = document.getElementById('eyes-happy');
+        const mouth = document.getElementById('mouth');
+        const counterValue = document.getElementById('counter-value');
+        const toastAnchor = document.getElementById('toast-anchor');
+        const trailsLayer = document.getElementById('flight-trails-layer');
+
+        let sentCount = 0;
+        let happyFaceTimeout = null;
+        let happyJumpTimeout = null;
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+
+        // Krótkie, zabawne komunikaty po dotarciu samolocika
+        const toastMessages = [
+            'Dotarło!',
+            'Mniam! 🧈',
+            'Ląduje!',
+            'Dla mnie? ❤️',
+            'Pycha!',
+            'Trafione!'
+        ];
+
+        /**
+         * Tworzy i uruchamia animowany papierowy samolocik z przycisku do masła
+         */
+        function launchPaperPlane() {
+            const btnRect = sendBtn.getBoundingClientRect();
+            const butterRect = butterWrapper.getBoundingClientRect();
+
+            // Punkt startowy: środek przycisku 'wyślij'
+            const startX = btnRect.left + btnRect.width / 2;
+            const startY = btnRect.top + btnRect.height / 2;
+
+            // Punkt końcowy: środek kostki masła (z lekkim losowym rozrzutem)
+            const targetX = butterRect.left + butterRect.width * (0.45 + (Math.random() * 0.14 - 0.07));
+            const targetY = butterRect.top + butterRect.height * (0.48 + (Math.random() * 0.1 - 0.05));
+
+            // Wyznaczenie zakrzywionego toru (krzywa Béziera) - raz w lewo, raz w prawo
+            const curveSide = Math.random() > 0.5 ? 1 : -1;
+            const curveStrength = 90 + Math.random() * 90;
+            const controlX = (startX + targetX) / 2 + curveSide * curveStrength;
+            const controlY = (startY + targetY) / 2 - 20;
+
+            // 1. Tworzymy element śladu (przerywana linia SVG)
+            const trailPath = document.createElementNS(SVG_NS, 'path');
+            const dAttr = `M ${startX} ${startY} Q ${controlX} ${controlY} ${targetX} ${targetY}`;
+            trailPath.setAttribute('d', dAttr);
+            trailPath.setAttribute('fill', 'none');
+            trailPath.setAttribute('stroke', '#D98A1C');
+            trailPath.setAttribute('stroke-width', '2.5');
+            trailPath.setAttribute('stroke-dasharray', '6 7');
+            trailPath.setAttribute('stroke-linecap', 'round');
+            trailPath.style.opacity = '0.45';
+            trailPath.style.transition = 'opacity 0.6s ease';
+            trailsLayer.appendChild(trailPath);
+
+            // Animacja rysowania linii za samolocikiem
+            const pathLength = trailPath.getTotalLength();
+            trailPath.style.strokeDasharray = `6 7`;
+
+            // 2. Tworzymy papierowy samolocik (SVG)
+            const plane = document.createElementNS(SVG_NS, 'svg');
+            plane.setAttribute('viewBox', '0 0 36 36');
+            plane.style.position = 'fixed';
+            plane.style.width = '38px';
+            plane.style.height = '38px';
+            plane.style.left = '0';
+            plane.style.top = '0';
+            plane.style.pointerEvents = 'none';
+            plane.style.zIndex = '35';
+            plane.style.filter = 'drop-shadow(0 4px 6px rgba(122, 74, 18, 0.25))';
+            plane.innerHTML = `
+                <path d="M 3 18 L 33 6 L 23 30 L 15 21 Z" fill="#FFFFFF" stroke="#7A4A12" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M 33 6 L 15 21 L 16 29 L 20 24" fill="#FDECC8" stroke="#7A4A12" stroke-width="2" stroke-linejoin="round"/>
+            `;
+            document.body.appendChild(plane);
+
+            // Parametry lotu
+            const duration = 680 + Math.random() * 140; // ok. 0.7s
+            const startTime = performance.now();
+
+            function animateFrame(currentTime) {
+                const elapsed = currentTime - startTime;
+                let progress = Math.min(elapsed / duration, 1);
+
+                // Płynne przyspieszenie i lekkie zwolnienie przy lądowaniu (easeInOutQuad)
+                const ease = progress < 0.5
+                    ? 2 * progress * progress
+                    : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+                // Pozycja na krzywej Béziera
+                const point = getQuadraticBezierPoint(ease, startX, startY, controlX, controlY, targetX, targetY);
+                
+                // Pochodna do obliczenia kąta obrotu dziobu samolociku
+                const tangent = getQuadraticBezierTangent(ease, startX, startY, controlX, controlY, targetX, targetY);
+                // Dodajemy +22 stopnie, ponieważ samolocik w SVG jest skierowany lekko w górę-prawo
+                const angleDeg = (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI + 22;
+
+                // Lekkie zmniejszanie się samolociku tuż przed lądowaniem
+                const scale = progress > 0.85 ? 1 - (progress - 0.85) * 2.5 : 0.85 + Math.sin(progress * Math.PI) * 0.25;
+
+                plane.style.transform = `translate(${point.x - 19}px, ${point.y - 19}px) rotate(${angleDeg}deg) scale(${scale})`;
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateFrame);
+                } else {
+                    // Samolocik dotarł do masła!
+                    plane.remove();
+                    trailPath.style.opacity = '0';
+                    setTimeout(() => trailPath.remove(), 600);
+
+                    onPlaneArrived(targetX, targetY);
+                }
+            }
+
+            requestAnimationFrame(animateFrame);
+        }
+
+        /**
+         * Wylicza punkt (x, y) na kwadratowej krzywej Béziera
+         */
+        function getQuadraticBezierPoint(t, x0, y0, x1, y1, x2, y2) {
+            const mt = 1 - t;
+            return {
+                x: mt * mt * x0 + 2 * mt * t * x1 + t * t * x2,
+                y: mt * mt * y0 + 2 * mt * t * y1 + t * t * y2
+            };
+        }
+
+        /**
+         * Wylicza wektor styczny (kierunek lotu) dla kwadratowej krzywej Béziera
+         */
+        function getQuadraticBezierTangent(t, x0, y0, x1, y1, x2, y2) {
+            return {
+                x: 2 * (1 - t) * (x1 - x0) + 2 * t * (x2 - x1),
+                y: 2 * (1 - t) * (y1 - y0) + 2 * t * (y2 - y1)
+            };
+        }
+
+        /**
+         * Reakcja po wylądowaniu samolocika na maśle
+         */
+        function onPlaneArrived(x, y) {
+            // 1. Zwiększ licznik
+            sentCount++;
+            counterValue.textContent = sentCount;
+            counterValue.style.transform = 'scale(1.35)';
+            setTimeout(() => {
+                counterValue.style.transform = 'scale(1)';
+            }, 150);
+
+            // 2. Radosny podskok masła
+            butterWrapper.classList.remove('butter-idle', 'butter-happy');
+            void butterWrapper.offsetWidth; // wymuszenie restartu animacji CSS
+            butterWrapper.classList.add('butter-happy');
+
+            clearTimeout(happyJumpTimeout);
+            happyJumpTimeout = setTimeout(() => {
+                butterWrapper.classList.remove('butter-happy');
+                butterWrapper.classList.add('butter-idle');
+            }, 560);
+
+            // 3. Zmiana minki na radosną (^ ^)
+            eyesNormal.setAttribute('opacity', '0');
+            eyesHappy.setAttribute('opacity', '1');
+            mouth.setAttribute('d', 'M 95 114 Q 107 128 119 115');
+
+            clearTimeout(happyFaceTimeout);
+            happyFaceTimeout = setTimeout(() => {
+                eyesNormal.setAttribute('opacity', '1');
+                eyesHappy.setAttribute('opacity', '0');
+                mouth.setAttribute('d', 'M 98 115 Q 107 125 116 116');
+            }, 900);
+
+            // 4. Wyświetlenie dymku / toastu 'Dotarło!'
+            showToast();
+
+            // 5. Rozsypanie serduszek i iskierek
+            spawnParticles(x, y);
+        }
+
+        /**
+         * Pokazuje radosny dymek nad masłem
+         */
+        function showToast() {
+            const toast = document.createElement('div');
+            const randomMsg = toastMessages[Math.floor(Math.random() * toastMessages.length)];
+            toast.textContent = randomMsg;
+            toast.className = 'toast-anim absolute whitespace-nowrap bg-amber-900 text-amber-50 font-display font-semibold text-sm sm:text-base px-4 py-1.5 rounded-full shadow-md';
+            // Lekkie losowe przesunięcie w poziomie, aby przy szybkim klikaniu dymki się nie nakładały idealnie
+            const offsetX = (Math.random() - 0.5) * 70;
+            toast.style.left = `calc(50% + ${offsetX}px)`;
+            
+            toastAnchor.appendChild(toast);
+            setTimeout(() => toast.remove(), 1150);
+        }
+
+        /**
+         * Tworzy serduszka i iskierki rozlatujące się z punktu trafienia
+         */
+        function spawnParticles(originX, originY) {
+            const symbols = ['❤️', '✨', '💛', '⭐', '🧈'];
+            const count = 6;
+
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('span');
+                el.className = 'particle text-lg sm:text-xl';
+                el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+
+                const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.5 - 0.25);
+                const distance = 45 + Math.random() * 55;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance - 20;
+                const rot = (Math.random() - 0.5) * 60;
+
+                el.style.left = `${originX}px`;
+                el.style.top = `${originY}px`;
+                el.style.setProperty('--tx', `${tx}px`);
+                el.style.setProperty('--ty', `${ty}px`);
+                el.style.setProperty('--rot', `${rot}deg`);
+
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 860);
+            }
+        }
+
+        // Obsługa kliknięcia przycisku 'wyślij'
+        sendBtn.addEventListener('click', () => {
+            launchPaperPlane();
+        });
+
+        // Dodatkowa interakcja: kliknięcie samego masła również je rozwesela
+        butterWrapper.addEventListener('click', () => {
+            const rect = butterWrapper.getBoundingClientRect();
+            spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            showToast();
+            butterWrapper.classList.remove('butter-idle', 'butter-happy');
+            void butterWrapper.offsetWidth;
+            butterWrapper.classList.add('butter-happy');
+            clearTimeout(happyJumpTimeout);
+            happyJumpTimeout = setTimeout(() => {
+                butterWrapper.classList.remove('butter-happy');
+                butterWrapper.classList.add('butter-idle');
+            }, 560);
+        });
+    </script>
+</body>
+</html>
